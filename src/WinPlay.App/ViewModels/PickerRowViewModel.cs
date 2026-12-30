@@ -16,7 +16,7 @@ public sealed class PickerRowViewModel : INotifyPropertyChanged
     private bool _isMirrorChecked;
     private bool _isBusy;
     private string? _statusOverride;
-    private double _volumePercent = 60;
+    private double _volumePercent = 20;
 
     public PickerRowViewModel(PickerEntry entry) => Entry = entry;
 
@@ -111,7 +111,8 @@ public sealed class PickerRowViewModel : INotifyPropertyChanged
         set { if (_isBusy != value) { _isBusy = value; OnPropertyChanged(); OnPropertyChanged(nameof(ShowVolume)); OnPropertyChanged(nameof(ShowAudioCheck)); } }
     }
 
-    public bool ShowVolume => _isAudioChecked && !_isBusy;
+    /// <summary>Volume can be set before playback starts, not only while streaming.</summary>
+    public bool ShowVolume => IsAudioCapable && !_isBusy;
 
     /// <summary>Trailing checkmark: audio is on and not mid-connect.</summary>
     public bool ShowAudioCheck => _isAudioChecked && !_isBusy;
@@ -135,7 +136,7 @@ public sealed class PickerRowViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(Subtitle));
     }
 
-    public void SetStreamingStatus() => SetStatus(_isMirrorChecked ? "Mirroring your screen" : "Streaming system audio");
+    public void SetStreamingStatus() => SetStatus(_isMirrorChecked ? "Mirroring your screen — pick a speaker for sound" : "Streaming system audio");
 
     /// <summary>Translates a raw protocol stage into a friendly status while connecting.</summary>
     public void OnStage(string stage)
@@ -170,6 +171,8 @@ public sealed class PickerRowViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(MembersTooltip));
         OnPropertyChanged(nameof(IsAudioCapable));
         OnPropertyChanged(nameof(CanMirror));
+        OnPropertyChanged(nameof(IsAudioOnly));
+        OnPropertyChanged(nameof(ShowVolume));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

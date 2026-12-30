@@ -103,7 +103,7 @@
                                     </StackPanel>
                                 </StackPanel>
 
-                                <!-- Volume (both kinds) when audio is streaming -->
+                                <!-- Volume (both kinds): set before connect, then live while streaming -->
                                 <Grid Margin="44,2,12,4" ColumnSpacing="10" Visibility="{x:Bind ShowVolume, Mode=OneWay}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />

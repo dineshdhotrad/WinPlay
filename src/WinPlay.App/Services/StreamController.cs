@@ -41,6 +41,7 @@ public sealed class StreamController : IAsyncDisposable
     {
         SessionStage += (key, msg) => _diagnostics.Add(key, msg);
         SessionFailed += (key, ex) => _diagnostics.Add(key, $"failed: {ex.Message}");
+        _mover.LocalVolumeChanged += OnLocalVolumeChanged;
     }
 
     /// <summary>
@@ -171,8 +172,8 @@ public sealed class StreamController : IAsyncDisposable
             dest.Gate.Release();
             dest.Cts.Dispose();
         }
-        // Restore local speakers once nothing (audio or mirror) is streaming.
-        if (_audio.IsEmpty && _mirrors.IsEmpty) _mover.ExitStreaming();
+        // Restore local speakers once no audio destination is streaming.
+        if (_audio.IsEmpty) _mover.ExitStreaming();
     }
 
     public async Task SetVolumeAsync(string key, double volumeDb)
@@ -186,6 +187,15 @@ public sealed class StreamController : IAsyncDisposable
                 catch (Exception ex) { SessionFailed?.Invoke(key, ex); }
             }
         }
+    }
+
+    /// <summary>Laptop volume keys change the Windows master volume; forward that to every AirPlay destination.</summary>
+    private void OnLocalVolumeChanged(float scalar)
+    {
+        if (_audio.IsEmpty) return;
+        double db = scalar <= 0.005f ? -144.0 : -30.0 + scalar * 30.0;
+        foreach (var dest in _audio.Values)
+            _ = SetVolumeAsync(dest.Entry.Key, db);
     }
 
     /// <summary>Pushes now-playing metadata + optional artwork to every active audio destination.</summary>
@@ -229,8 +239,11 @@ public sealed class StreamController : IAsyncDisposable
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct, _lifetime.Token);
         timeout.CancelAfter(ConnectTimeout);
+        // Video only: audio stays a separate destination (HomePod, another speaker, or
+        // the Apple TV Audio chip). Mirror-in-session audio is played by the TV/beamer
+        // and ignores a HomePod that the Apple TV itself already uses as output.
         var session = await MirrorSession.ConnectAsync(address, leader.AirPlayPort ?? 7000, credentials,
-            stage => SessionStage?.Invoke(entry.Key, stage), timeout.Token).ConfigureAwait(false);
+            stage => SessionStage?.Invoke(entry.Key, stage), timeout.Token, withAudio: false).ConfigureAwait(false);
 
         var source = new ScreenMirrorSource();
         source.Diagnostic += d => SessionStage?.Invoke(entry.Key, $"capture: {d}");
@@ -241,15 +254,7 @@ public sealed class StreamController : IAsyncDisposable
             return;
         }
 
-        // Mirror carries audio in the same session (Apple TV syncs A/V itself). Mute the PC
-        // and feed system audio, unless audio-only to this destination is already running.
-        WinPlay.Core.Audio.IAudioSource? mirrorAudio = null;
-        if (session.HasAudio && !_audio.ContainsKey(entry.Key))
-        {
-            _mover.EnterStreaming();
-            mirrorAudio = _mover.CreateCaptureSource();
-        }
-        _ = session.StartStreamingAsync(source, mirrorAudio);
+        _ = session.StartStreamingAsync(source);
     }
 
     public async Task StopMirrorAsync(string key)
@@ -259,8 +264,7 @@ public sealed class StreamController : IAsyncDisposable
             await m.Session.DisposeAsync().ConfigureAwait(false);
             await m.Source.DisposeAsync().ConfigureAwait(false);
         }
-        // Restore the local speakers once nothing (audio or mirror) is streaming.
-        if (_audio.IsEmpty && _mirrors.IsEmpty) _mover.ExitStreaming();
+        // Mirroring does not mute the PC; speakers follow the audio destinations only.
     }
 
     // ------------------------------------------------------------ shared helpers

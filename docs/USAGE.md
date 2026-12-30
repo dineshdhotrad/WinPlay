@@ -20,21 +20,25 @@ WinPlay starts minimized to the system tray.
 |---|---|
 | **Left‑click** the tray icon | Opens the picker flyout above the taskbar. |
 | **Click a speaker** row | Starts streaming your system audio to it (a checkmark appears); click again to stop. |
-| **Volume slider** | Sets that destination's volume (0 % mutes). |
-| **Apple TV → Audio / Mirror chips** | Choose **Audio** (system sound to the TV's speakers), **Mirror** (screen mirroring, with audio in sync), or both. |
+| **Volume slider** | Sets that destination's volume before and during playback (0 % mutes). Default is 20 %. |
+| **Apple TV → Audio / Mirror chips** | Choose **Audio** (system sound to the TV), **Mirror** (picture only), or both. Mirror does not send sound, so a HomePod can play while the Apple TV shows the desktop. |
 | **Right‑click** the tray icon | Menu: Open WinPlay, Start with Windows, Support on GitHub, Report an issue, Quit. |
 
-When you stream, WinPlay **mutes your PC's speakers** and moves the sound to the AirPlay
-device (like AirPlay on a Mac) — so there's no echo. Your speakers are restored when you
-stop the last destination.
+When you stream **audio**, WinPlay **mutes your PC's speakers** and moves the sound to the
+AirPlay device (like AirPlay on a Mac) — so there's no echo. Your speakers are restored when
+you stop the last audio destination. Screen mirroring alone leaves the PC speakers as they
+are.
 
-Stereo pairs and multi‑room groups appear as **single rows** (like Control Center). When
-you stream to a pair or group, WinPlay opens a coordinated session to every member on a
-shared timing clock, so playback stays sample‑accurate.
+Stereo pairs and multi‑room speaker groups appear as **single rows** (like Control Center).
+An Apple TV and the HomePods in its home‑theatre group stay on **separate rows**, so you
+can mirror the TV and send sound to the HomePod. When you stream to a pair or group,
+WinPlay opens a coordinated session to every member on a shared timing clock, so playback
+stays sample‑accurate.
 
 **Apple TV mirroring:** the first time you connect to an Apple TV, WinPlay shows a PIN
 dialog and the Apple TV shows a code — enter it once and the credentials are stored
-(DPAPI‑encrypted); future connections are silent.
+(DPAPI‑encrypted); future connections are silent. Mirror sends the picture only. For sound
+on a HomePod (or any other speaker), start **Audio** on that device as well.
 
 **Now Playing:** while any destination is active, WinPlay reads your PC's current media
 (Spotify, a browser tab, a music player) and pushes the title/artist/album and cover art
@@ -111,7 +115,7 @@ stored so you only pair once.
 ### `mirror` — screen‑mirror to Apple TV
 
 ```powershell
-winplay mirror --to "Living Room TV" [--minutes M] [--fps N] [--mbps N]
+winplay mirror --to "Living Room TV" [--minutes M] [--fps N] [--mbps N] [--audio]
 ```
 
 | Option | Default | Meaning |
@@ -119,6 +123,7 @@ winplay mirror --to "Living Room TV" [--minutes M] [--fps N] [--mbps N]
 | `--minutes M` | 5 | How long to mirror. |
 | `--fps N` | 30 | Capture/encode frame rate (try `--fps 60`). |
 | `--mbps N` | auto | Encoder bitrate in Mbps (auto scales to resolution). |
+| `--audio` | off | Also send system audio to the Apple TV in the mirror session. |
 
 Requires a prior `pair`. The encode resolution is negotiated from the Apple TV's advertised
 display and fit to your desktop — nothing is hardcoded.
