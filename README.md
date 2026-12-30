@@ -147,7 +147,8 @@ WinPlay's audio and SDR screen mirroring are complete and battle‑tested. On th
 
 - **Hardware HEVC + HDR10 / Dolby Vision** mirroring (the pipeline keeps codec and pixel
   format as explicit extension points).
-- **Synced system audio** alongside screen mirroring.
+- **Optional synced system audio** inside the mirror session (the tray app keeps picture
+  and sound on separate destinations so a HomePod can play while Apple TV shows the screen).
 - **True hardware async encode** across all GPU vendors (software encode already sustains
   1440p60 in real time).
 

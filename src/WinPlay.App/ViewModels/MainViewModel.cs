@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Net.NetworkInformation;
 using System.Runtime.CompilerServices;
 using Microsoft.UI.Dispatching;
 using WinPlay.App.Services;
@@ -51,6 +52,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _browser = new AirPlayBrowser();
         _browser.DevicesChanged += OnDevicesChanged;
         _browser.Start();
+        NetworkChange.NetworkAvailabilityChanged += OnNetworkChanged;
+        NetworkChange.NetworkAddressChanged += OnNetworkChanged;
 
         _nowPlaying = new NowPlayingService(_streams);
         _nowPlaying.Start();
@@ -63,6 +66,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     }
 
     public bool HasNoDevices => _deviceCount == 0;
+
+    /// <summary>Re-scan the LAN — speakers that woke after sleep otherwise stay hidden.</summary>
+    public void RefreshDiscovery() => _browser.Refresh();
+
+    private void OnNetworkChanged(object? sender, EventArgs e) => RefreshDiscovery();
 
     // ------------------------------------------------------------ row actions
 
@@ -106,7 +114,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             {
                 row.SetStatus("Starting mirroring…");
                 await _streams.StartMirrorAsync(row.Entry, CancellationToken.None);
-                _dispatcher.TryEnqueue(() => { row.SetStatus("Mirroring your screen"); RefreshStatus(); });
+                _dispatcher.TryEnqueue(() => { row.SetStatus("Mirroring your screen — pick a speaker for sound"); RefreshStatus(); });
             }
             else
             {
@@ -208,6 +216,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        NetworkChange.NetworkAvailabilityChanged -= OnNetworkChanged;
+        NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
         _browser.DevicesChanged -= OnDevicesChanged;
         _browser.Dispose();
         await _nowPlaying.DisposeAsync();

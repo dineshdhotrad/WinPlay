@@ -6,8 +6,8 @@ namespace WinPlay.Core.Tests;
 
 /// <summary>
 /// Collapse tests over a fixture mirroring the real LAN this project is verified on:
-/// a standalone HomePod mini, a HomePod stereo pair ("Study"), an Apple TV–led group
-/// containing a nested stereo pair ("Living Room TV", 3 devices), and a Shairport
+/// a standalone HomePod mini, a HomePod stereo pair ("Study"), an Apple TV with a
+/// nested stereo pair ("Living Room TV" + "Living Room"), and a Shairport
 /// third-party speaker.
 /// </summary>
 public class DevicePickerTests
@@ -49,11 +49,11 @@ public class DevicePickerTests
     ];
 
     [Fact]
-    public void Seven_Devices_Collapse_To_Four_Rows()
+    public void Seven_Devices_Collapse_To_Five_Rows()
     {
         var entries = DevicePicker.Collapse(RealLanFixture());
-        Assert.Equal(4, entries.Count);
-        Assert.Equal(["Guest Bedroom", "Korus Living Room", "Living Room TV", "Study"],
+        Assert.Equal(5, entries.Count);
+        Assert.Equal(["Guest Bedroom", "Korus Living Room", "Living Room", "Living Room TV", "Study"],
             entries.Select(e => e.DisplayName).ToArray());
     }
 
@@ -72,16 +72,42 @@ public class DevicePickerTests
     }
 
     [Fact]
-    public void AppleTv_Led_Group_Collapses_Nested_Pair_And_Is_Mirroring_Eligible()
+    public void AppleTv_Led_Group_Keeps_Tv_And_HomePods_On_Separate_Rows()
     {
-        var lr = DevicePicker.Collapse(RealLanFixture()).Single(e => e.DisplayName == "Living Room TV");
+        var entries = DevicePicker.Collapse(RealLanFixture());
+        var tv = entries.Single(e => e.DisplayName == "Living Room TV");
+        var pair = entries.Single(e => e.DisplayName == "Living Room");
 
-        Assert.Equal(PickerEntryKind.Group, lr.Kind);
-        Assert.Equal(3, lr.Members.Count);
-        Assert.Equal("3 devices", lr.Subtitle);
-        Assert.Equal("869EB3F567EC", lr.Leader.DeviceId);          // the Apple TV leads
-        Assert.Equal(AirPlayDeviceSubtype.AppleTv, lr.Leader.Subtype);
-        Assert.True(lr.IsMirroringCapable);
+        Assert.Equal(PickerEntryKind.Single, tv.Kind);
+        Assert.Single(tv.Members);
+        Assert.Equal("869EB3F567EC", tv.Leader.DeviceId);
+        Assert.Equal(AirPlayDeviceSubtype.AppleTv, tv.Leader.Subtype);
+        Assert.True(tv.IsMirroringCapable);
+
+        Assert.Equal(PickerEntryKind.StereoPair, pair.Kind);
+        Assert.Equal(2, pair.Members.Count);
+        Assert.False(pair.IsMirroringCapable);
+        Assert.True(pair.IsAudioCapable);
+    }
+
+    [Fact]
+    public void AppleTv_And_HomePod_Home_Theater_Stay_Two_Rows()
+    {
+        List<AirPlayDevice> devices =
+        [
+            new()
+            {
+                DeviceId = "826DDAAE9918", Name = "Heimkino (2)", Model = "AppleTV6,2",
+                RawFeatures = (ulong)(AirPlayFeatures.SupportsAirPlayAudio | AirPlayFeatures.SupportsAirPlayScreen),
+                GroupId = "HT", GroupPublicName = "Heimkino", IsGroupLeader = true, GroupContainsLeader = true,
+            },
+            HomePod("2EBBBD97D001", "Wohnzimmer", gid: "HT", gpn: "Home Theater", pgid: "HT"),
+        ];
+
+        var entries = DevicePicker.Collapse(devices);
+        Assert.Equal(["Heimkino (2)", "Wohnzimmer"], entries.Select(e => e.DisplayName).ToArray());
+        Assert.True(entries.Single(e => e.DisplayName == "Heimkino (2)").IsMirroringCapable);
+        Assert.False(entries.Single(e => e.DisplayName == "Wohnzimmer").IsMirroringCapable);
     }
 
     [Fact]

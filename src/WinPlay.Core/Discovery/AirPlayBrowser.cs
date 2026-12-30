@@ -32,8 +32,10 @@ public sealed class AirPlayBrowser : IDisposable
     private readonly Dictionary<string, ServiceEntry> _services = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<IPAddress>> _hostAddresses = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationTokenSource _cts = new();
+    private readonly SemaphoreSlim _queryWake = new(0, 1);
     private IMdnsTransport? _mdns;
     private Task? _queryLoop;
+    private TimeSpan _queryDelay = TimeSpan.FromSeconds(1);
 
     /// <summary>Fired with a full snapshot whenever the merged device list changes.</summary>
     public event Action<IReadOnlyList<AirPlayDevice>>? DevicesChanged;
@@ -57,6 +59,18 @@ public sealed class AirPlayBrowser : IDisposable
         _queryLoop ??= Task.Run(QueryLoopAsync);
     }
 
+    /// <summary>Scan again now — used when the picker opens or the network changes.</summary>
+    public void Refresh()
+    {
+        try { _mdns?.Refresh(); }
+        catch (ObjectDisposedException) { return; }
+        _queryDelay = TimeSpan.FromSeconds(1);
+        SendQueries();
+        try { _queryWake.Release(); }
+        catch (SemaphoreFullException) { }
+        catch (ObjectDisposedException) { }
+    }
+
     public IReadOnlyList<AirPlayDevice> Snapshot()
     {
         lock (_lock)
@@ -65,27 +79,30 @@ public sealed class AirPlayBrowser : IDisposable
 
     private async Task QueryLoopAsync()
     {
-        // 0s, 1s, 2s, 4s, ... capped at 16s — standard mDNS continuous-browse backoff.
-        var delay = TimeSpan.FromSeconds(1);
+        // 1s, 2s, 4s, ... capped at 16s — standard mDNS continuous-browse backoff.
         while (!_cts.IsCancellationRequested)
         {
-            try
-            {
-                _mdns!.Query(
-                [
-                    (AirPlayService, DnsType.Ptr, false),
-                    (RaopService, DnsType.Ptr, false),
-                ]);
-                ProbeIncompleteEntries();
-            }
-            catch (ObjectDisposedException)
-            {
-                return;
-            }
-
-            try { await Task.Delay(delay, _cts.Token).ConfigureAwait(false); }
+            SendQueries();
+            try { await _queryWake.WaitAsync(_queryDelay, _cts.Token).ConfigureAwait(false); }
             catch (OperationCanceledException) { return; }
-            if (delay < TimeSpan.FromSeconds(16)) delay += delay;
+            if (_queryDelay < TimeSpan.FromSeconds(16)) _queryDelay += _queryDelay;
+        }
+    }
+
+    private void SendQueries()
+    {
+        try
+        {
+            _mdns!.Query(
+            [
+                (AirPlayService, DnsType.Ptr, false),
+                (RaopService, DnsType.Ptr, false),
+            ]);
+            ProbeIncompleteEntries();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Browser is shutting down.
         }
     }
 
@@ -315,6 +332,7 @@ public sealed class AirPlayBrowser : IDisposable
             _mdns.MessageReceived -= OnMessage;
             if (_ownsMdns) _mdns.Dispose();
         }
+        _queryWake.Dispose();
         _cts.Dispose();
     }
 }

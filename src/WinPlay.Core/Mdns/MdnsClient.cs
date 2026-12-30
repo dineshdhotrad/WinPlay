@@ -37,8 +37,36 @@ public sealed class MdnsClient : IMdnsTransport
         _socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastTimeToLive, 255);
         _socket.Bind(new IPEndPoint(IPAddress.Any, MdnsPort));
 
+        JoinEligibleInterfaces();
+        if (_interfaceIndexes.Count == 0)
+            throw new InvalidOperationException("No network interface accepted the mDNS multicast join.");
+    }
+
+    /// <summary>Drop stale multicast memberships and join the interfaces that are up now.</summary>
+    public void Refresh()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        foreach (int index in _interfaceIndexes)
+        {
+            try
+            {
+                _socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.DropMembership,
+                    new MulticastOption(MdnsGroup, index));
+            }
+            catch (SocketException)
+            {
+                // Interface already gone.
+            }
+        }
+        _interfaceIndexes.Clear();
+        JoinEligibleInterfaces();
+    }
+
+    private void JoinEligibleInterfaces()
+    {
         foreach (var (_, index) in EnumerateEligibleInterfaces())
         {
+            if (_interfaceIndexes.Contains(index)) continue;
             try
             {
                 _socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership,
@@ -50,8 +78,6 @@ public sealed class MdnsClient : IMdnsTransport
                 // Interface refused the join (e.g. transient/virtual adapter) — skip it.
             }
         }
-        if (_interfaceIndexes.Count == 0)
-            throw new InvalidOperationException("No network interface accepted the mDNS multicast join.");
     }
 
     public void Start()

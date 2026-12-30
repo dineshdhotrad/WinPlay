@@ -12,4 +12,7 @@ public interface IMdnsTransport : IDisposable
     void Start();
 
     void Query(IReadOnlyList<(string Name, DnsType Type, bool UnicastResponse)> questions);
+
+    /// <summary>Re-join multicast after sleep or an interface change.</summary>
+    void Refresh();
 }

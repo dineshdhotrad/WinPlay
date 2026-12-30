@@ -16,6 +16,7 @@ public class AirPlayBrowserTests
 
         public void Start() { }
         public void Query(IReadOnlyList<(string Name, DnsType Type, bool UnicastResponse)> questions) => Queries.Add(questions);
+        public void Refresh() { }
         public void Raise(DnsMessage msg) => MessageReceived?.Invoke(msg, new IPEndPoint(IPAddress.Loopback, 5353));
         public void Dispose() { }
     }

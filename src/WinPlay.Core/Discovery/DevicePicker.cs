@@ -45,6 +45,9 @@ public sealed class PickerEntry
 ///  3. a two-member all-HomePod group sharing a `tsid` is a stereo pair;
 ///  4. label = `gpn` (group public name), falling back to the leader's name.
 ///
+/// Apple-TV home theatres are the exception: the TV and its HomePods stay separate
+/// rows so mirroring can target the TV while audio goes to the HomePod.
+///
 /// Caveat (documented in the plan): the exact field Apple uses to label "stereo pair" vs
 /// "multi-room" is not fully public; gid + tsid + AudioAccessory model is the accepted
 /// heuristic (cross-referenced with owntone issue #1413).
@@ -64,9 +67,10 @@ public static class DevicePicker
         // members can advertise divergent group ids and would otherwise split into two rows;
         // re-merge any groups that share a tsid so a pair is always one entity.
         MergeByTightSync(grouped);
+        var (splitGroups, theaterSpeakers) = SplitAppleTvHomeTheater(grouped);
 
         List<PickerEntry> entries = [];
-        foreach (var members in grouped)
+        foreach (var members in splitGroups)
         {
             var leader = members.FirstOrDefault(m => m.IsGroupLeader)
                 ?? members.FirstOrDefault(m => m.GroupContainsLeader)
@@ -79,7 +83,9 @@ public static class DevicePicker
             var kind = KindOf(members);
             string name = kind == PickerEntryKind.Single
                 ? leader.Name
-                : members.Select(m => m.GroupPublicName).FirstOrDefault(n => n is not null) ?? leader.Name;
+                : theaterSpeakers.Contains(members)
+                    ? SpeakerGroupName(members)
+                    : members.Select(m => m.GroupPublicName).FirstOrDefault(n => n is not null) ?? leader.Name;
 
             entries.Add(new PickerEntry
             {
@@ -121,6 +127,55 @@ public static class DevicePicker
         }
     }
 
+    /// <summary>
+    /// Apple TV + HomePod "Home Theater" groups share a gid, so Control Center collapse
+    /// would hide the HomePod behind the TV row. Split them: the TV stays the mirror
+    /// target, the HomePods stay audio destinations (stereo pairs still collapse).
+    /// </summary>
+    private static (List<List<AirPlayDevice>> Groups, HashSet<List<AirPlayDevice>> TheaterSpeakers)
+        SplitAppleTvHomeTheater(List<List<AirPlayDevice>> groups)
+    {
+        List<List<AirPlayDevice>> split = [];
+        HashSet<List<AirPlayDevice>> theaterSpeakers = [];
+        foreach (var members in groups)
+        {
+            var tvs = members.Where(m => m.Subtype == AirPlayDeviceSubtype.AppleTv).ToList();
+            var speakers = members.Where(m => m.Subtype != AirPlayDeviceSubtype.AppleTv).ToList();
+            if (tvs.Count == 0 || speakers.Count == 0)
+            {
+                split.Add(members);
+                continue;
+            }
+
+            foreach (var tv in tvs)
+                split.Add([tv]);
+
+            foreach (var speakerGroup in speakers
+                .GroupBy(d => d.TightSyncId ?? $"device:{d.DeviceId}")
+                .Select(g => g.ToList()))
+            {
+                split.Add(speakerGroup);
+                theaterSpeakers.Add(speakerGroup);
+            }
+        }
+        return (split, theaterSpeakers);
+    }
+
+    /// <summary>Label a home-theatre speaker row by the speakers, not the TV group name.</summary>
+    private static string SpeakerGroupName(List<AirPlayDevice> members)
+    {
+        if (members.Count == 1) return members[0].Name;
+        string prefix = members[0].Name;
+        foreach (var member in members.Skip(1))
+        {
+            int i = 0;
+            while (i < prefix.Length && i < member.Name.Length && prefix[i] == member.Name[i]) i++;
+            prefix = prefix[..i];
+        }
+        prefix = prefix.Trim().TrimEnd('-', '(', ' ');
+        return prefix.Length > 0 ? prefix : members[0].Name;
+    }
+
     private static PickerEntryKind KindOf(List<AirPlayDevice> members)
     {
         if (members.Count == 1) return PickerEntryKind.Single;
@@ -146,6 +201,10 @@ public static class DevicePicker
         "AudioAccessory1,1" or "AudioAccessory1,2" => "HomePod",
         "AudioAccessory5,1" => "HomePod mini",
         "AudioAccessory6,1" or "AudioAccessory6,2" => "HomePod (2nd generation)",
+        "LTH310" => "Libratone ZIPP 2",
+        "LTH210" => "Libratone ZIPP Mini 2",
+        "LTH300" => "Libratone ZIPP",
+        "LTH200" => "Libratone ZIPP Mini",
         _ when model.StartsWith("AudioAccessory", StringComparison.Ordinal) => "HomePod",
         _ when model.StartsWith("AppleTV", StringComparison.Ordinal) => "Apple TV",
         _ when model.StartsWith("Macmini", StringComparison.Ordinal)

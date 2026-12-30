@@ -20,9 +20,10 @@ using WinPlay.Core.Rtsp;
 //       PIN-pair with a receiver that requires Connection Authorization (Apple TV).
 //       Triggers the on-screen PIN, then completes with --pin, or polls --pin-file
 //       for up to 60 s so the PIN can be supplied while the session is held open.
-//   mirror --to <Apple TV> [--minutes M] [--fps N] [--mbps N]
+//   mirror --to <Apple TV> [--minutes M] [--fps N] [--mbps N] [--audio]
 //       Screen-mirror the desktop to a paired Apple TV (Desktop Duplication + Media
-//       Foundation H.264 + FairPlay SAP). Requires a prior `pair`.
+//       Foundation H.264 + FairPlay SAP). Requires a prior `pair`. Video only by
+//       default so system audio can go to a HomePod; --audio also sends sound to the TV.
 
 string command = args.Length > 0 && !args[0].StartsWith('-') ? args[0] : "discover";
 string? GetOpt(string name) =>
@@ -60,15 +61,17 @@ async Task<int> MirrorAsync()
     if (credentials is null)
         return Fail($"no stored pairing for {device.Name} — run 'pair --to \"{device.Name}\"' first");
 
+    bool withAudio = HasFlag("--audio") || HasFlag("--tone");
     Console.WriteLine($"mirroring desktop to {device.Name} at {address} for {minutes:F1} min ({fps}fps, {mbps} Mbps)");
     await using var session = await MirrorSession.ConnectAsync(address, device.AirPlayPort ?? 7000, credentials,
-        stage => Console.WriteLine($"  [{DateTime.Now:HH:mm:ss}] {stage}"));
+        stage => Console.WriteLine($"  [{DateTime.Now:HH:mm:ss}] {stage}"), CancellationToken.None, withAudio);
 
     await using var source = new ScreenMirrorSource(fps, mbps);
     source.Diagnostic += d => Console.WriteLine($"  [{DateTime.Now:HH:mm:ss}] capture: {d}");
-    // Audio-in-mirror test: --tone sends a 440 Hz tone, otherwise system audio (loopback).
-    using IAudioSource mirrorAudio = HasFlag("--tone") ? new SineAudioSource() : new LoopbackAudioSource();
-    _ = session.StartStreamingAsync(source, session.HasAudio ? mirrorAudio : null);
+    using IAudioSource? mirrorAudio = session.HasAudio
+        ? (HasFlag("--tone") ? new SineAudioSource() : new LoopbackAudioSource())
+        : null;
+    _ = session.StartStreamingAsync(source, mirrorAudio);
     if (session.HasAudio) Console.WriteLine("  audio-in-mirror active");
 
     var end = DateTime.UtcNow.AddMinutes(minutes);

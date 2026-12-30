@@ -4,6 +4,22 @@ All notable changes to WinPlay are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Screen mirroring is picture-only** in the tray app. System audio stays on its own
+  destination, so the desktop can go to an Apple TV while sound plays on a HomePod.
+  The CLI `mirror` command matches this default; `--audio` restores audio-in-mirror.
+- **Home theatre picker** — an Apple TV and its HomePods stay separate rows, so the
+  HomePod remains selectable while the TV is used for mirroring.
+- **Laptop volume keys** — while streaming, volume up/down stays on the AirPlay
+  speaker and the PC speakers stay muted.
+- **Discovery refresh** — opening the picker or a network change re-scans the LAN, so
+  speakers that woke from sleep (Libratone ZIPP) show up again.
+- **Tray left-click** — the picker stays open after the click instead of closing again
+  in the same gesture.
+
 ## [0.1.1] — 2026-08-18
 
 Maintenance release — functionally identical to 0.1.0. The v0.2.0 release has been

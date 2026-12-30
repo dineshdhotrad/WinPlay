@@ -27,6 +27,7 @@ public sealed partial class FlyoutWindow : Window
 
     private readonly AppWindow _appWindow;
     private bool _suppressDeactivateHide;
+    private DateTime _shownAtUtc;
 
     public FlyoutWindow(MainViewModel viewModel)
     {
@@ -116,7 +117,8 @@ public sealed partial class FlyoutWindow : Window
     private void OnActivated(object sender, WindowActivatedEventArgs args)
     {
         if (args.WindowActivationState == WindowActivationState.Deactivated
-            && !_suppressDeactivateHide && _appWindow.IsVisible)
+            && !_suppressDeactivateHide && _appWindow.IsVisible
+            && (DateTime.UtcNow - _shownAtUtc) > TimeSpan.FromMilliseconds(350))
         {
             AnimateAndHide();
         }
@@ -126,7 +128,7 @@ public sealed partial class FlyoutWindow : Window
 
     public void Toggle()
     {
-        if (_appWindow.IsVisible) AnimateAndHide();
+        if (_appWindow.IsVisible && !_closing) AnimateAndHide();
         else ShowNearTray();
     }
 
@@ -136,10 +138,19 @@ public sealed partial class FlyoutWindow : Window
         _closing = false;
         PositionNearTray();
         _suppressDeactivateHide = true;
+        _shownAtUtc = DateTime.UtcNow;
         _appWindow.Show();
+        SetForegroundWindow(WindowNative.GetWindowHandle(this));
         Activate();
-        _suppressDeactivateHide = false;
+        ViewModel.RefreshDiscovery();
         AnimateIn();
+        // Tray left-click often deactivates the flyout in the same gesture; keep it
+        // open through that first focus flicker.
+        DispatcherQueue.TryEnqueue(async () =>
+        {
+            await Task.Delay(350);
+            _suppressDeactivateHide = false;
+        });
     }
 
     public void HideFlyout() => AnimateAndHide();
@@ -242,4 +253,7 @@ public sealed partial class FlyoutWindow : Window
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
 }

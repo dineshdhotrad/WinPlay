@@ -135,7 +135,7 @@ public sealed class PickerRowViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(Subtitle));
     }
 
-    public void SetStreamingStatus() => SetStatus(_isMirrorChecked ? "Mirroring your screen" : "Streaming system audio");
+    public void SetStreamingStatus() => SetStatus(_isMirrorChecked ? "Mirroring your screen — pick a speaker for sound" : "Streaming system audio");
 
     /// <summary>Translates a raw protocol stage into a friendly status while connecting.</summary>
     public void OnStage(string stage)
@@ -170,6 +170,7 @@ public sealed class PickerRowViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(MembersTooltip));
         OnPropertyChanged(nameof(IsAudioCapable));
         OnPropertyChanged(nameof(CanMirror));
+        OnPropertyChanged(nameof(IsAudioOnly));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
