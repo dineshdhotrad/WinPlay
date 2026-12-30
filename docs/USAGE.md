@@ -20,7 +20,7 @@ WinPlay starts minimized to the system tray.
 |---|---|
 | **Left‑click** the tray icon | Opens the picker flyout above the taskbar. |
 | **Click a speaker** row | Starts streaming your system audio to it (a checkmark appears); click again to stop. |
-| **Volume slider** | Sets that destination's volume (0 % mutes). |
+| **Volume slider** | Sets that destination's volume before and during playback (0 % mutes). Default is 20 %. |
 | **Apple TV → Audio / Mirror chips** | Choose **Audio** (system sound to the TV), **Mirror** (picture only), or both. Mirror does not send sound, so a HomePod can play while the Apple TV shows the desktop. |
 | **Right‑click** the tray icon | Menu: Open WinPlay, Start with Windows, Support on GitHub, Report an issue, Quit. |
 

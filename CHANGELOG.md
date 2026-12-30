@@ -19,6 +19,8 @@ All notable changes to WinPlay are documented here. The format is based on
   speakers that woke from sleep (Libratone ZIPP) show up again.
 - **Tray left-click** — the picker stays open after the click instead of closing again
   in the same gesture.
+- **Volume before playback** — each speaker row shows its slider before connecting, and
+  the default starts at 20 % instead of 60 %.
 
 ## [0.1.1] — 2026-08-18
 
